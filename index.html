@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src blob:; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>私人連結</title>
+<style>*{box-sizing:border-box}body{margin:0;display:grid;min-height:100dvh;place-items:center;background:#f2f6fe;color:#143774;font:16px/1.7 system-ui,sans-serif}main{background:white;border:1px solid #d5e3fa;border-radius:20px;padding:32px;width:min(410px,92%)}b{font-size:22px}p{margin-bottom:0;color:#5b6c8a}iframe{border:0;display:block;position:fixed;inset:0;width:100%;height:100%}</style></head>
+<body><main><b id="title">需要完整的分享連結</b><p id="info">請使用分享者提供的完整網址。</p></main><script>
+(async()=>{
+ const h=document.getElementById('title'),p=document.getElementById('info')
+ if(self!==top)return
+ const raw=location.hash.slice(1)
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(raw))return
+ h.textContent='正在開啟私人網站';p.textContent='正在本機解密，首次載入需稍候。'
+ try{
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt'])
+  async function read(path){
+    const response=await fetch(path,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer'})
+    if(!response.ok)throw Error('load')
+    const data=new Uint8Array(await response.arrayBuffer())
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),additionalData:new TextEncoder().encode(path)},key,data.slice(12))
+    return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  }
+  const [page,feed]=await Promise.all(['app.bin','data.bin'].map(read))
+  const html=page.replace('/*PUBLIC_FEED*/',()=>feed)
+  const win=document.createElement('iframe')
+  win.title='個人研究工作區'
+  win.referrerPolicy='no-referrer'
+  win.setAttribute('allow','translator; clipboard-write')
+  win.src=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
+  document.body.replaceChildren(win)
+  document.title='潮汐研究室'
+ }catch(e){h.textContent='無法開啟連結';p.textContent='請確認已複製完整網址，使用新版 Chrome 或 Edge 再試一次。'}
+})()
+</script></body></html>
