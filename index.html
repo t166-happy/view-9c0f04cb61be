@@ -2,35 +2,159 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src blob:; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,"><title>私人連結</title>
-<style>*{box-sizing:border-box}body{margin:0;display:grid;min-height:100dvh;place-items:center;background:#f2f6fe;color:#143774;font:16px/1.7 system-ui,sans-serif}main{background:white;border:1px solid #d5e3fa;border-radius:20px;padding:32px;width:min(410px,92%)}b{font-size:22px}p{margin-bottom:0;color:#5b6c8a}iframe{border:0;display:block;position:fixed;inset:0;width:100%;height:100%}</style></head>
-<body><main><b id="title">需要完整的分享連結</b><p id="info">請使用分享者提供的完整網址。</p></main><script>
-window.addEventListener('hashchange',()=>location.reload());
-(async()=>{
- const h=document.getElementById('title'),p=document.getElementById('info')
+<style>
+#access{box-sizing:border-box;position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#f2f6fe;color:#142e60;font:16px/1.6 system-ui,sans-serif;padding:10vh 16px 28px}
+#access *{box-sizing:border-box}
+#access article{background:#fff;max-width:438px;margin:auto;border:1px solid #d5e3fa;border-radius:20px;padding:26px;box-shadow:0 18px 50px #122c590c}
+#access b{display:block;font-size:22px;margin-top:20px}
+#access p{margin:10px 0;color:#526683;font-size:15px}
+#access button,#access input,#copyFallback input{font:inherit;padding:10px 14px;border:1px solid #cfd9ef;border-radius:10px;background:white;color:#194eba;margin:6px 5px 6px 0;cursor:pointer}
+#access input,#copyFallback input{width:100%;color:#163359;cursor:text}
+#access button.primary{background:#2256c7;color:white;border-color:#2256c7}
+#access progress{width:100%;height:11px;accent-color:#2256c7}
+#access small{display:block;font-size:13px;color:#627692;margin-top:15px}
+#access [hidden]{display:none!important}
+#shareAccess{flex-shrink:0;font-size:13px}
+</style></head>
+<body>
+<div id="access"><article>
+<svg width="42" height="42" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="12" fill="#2356c7"/><path d="M6 23Q13 21 17 12T31 9M6 29Q15 27 20 18T32 15" stroke="#d8e9ff" stroke-width="3" fill="none"/><circle cx="27" cy="26" r="4" fill="white"/></svg>
+<b id="title" role="status">需要完整的分享連結</b>
+<p id="info">請貼上含有 # 後方文字的完整連結，或單獨貼上通行碼。</p>
+<progress id="bar" max="100" hidden aria-label="下載進度"></progress>
+<div id="manual"><input id="code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="完整連結或通行碼" placeholder="貼上完整連結或通行碼"><button class="primary" type="button" id="enter">開啟網站</button></div>
+<button type="button" class="primary" id="again" hidden>重新載入</button>
+<button type="button" id="copyURL" hidden>複製完整連結</button>
+<small id="tip">在通訊軟體內無法開啟時，請點選「⋮」用外部瀏覽器開啟，或將網址貼到 Chrome 或 Safari。網頁不需要登入。</small>
+<noscript>請使用允許 JavaScript 的瀏覽器開啟。</noscript>
+</article></div>
+<script>
+(function(){
+ 'use strict'
+ const el=id=>document.getElementById(id),h=el('title'),p=el('info'),bar=el('bar'),assets={"site.bin":["1776d5ba8fddafff",487226],"data.bin":["39b18d3bdeaecee7",114753],"market.bin":["08a80e9b70eb27f7",10563388]}
+ const pattern=/^(?:k=)?([A-Za-z0-9_-]{43})(?:\/([a-z]{1,18}(?:\/[a-zA-Z0-9_-]{0,30}){0,3}))?(?=$|[?&\s。，,.!！)）>])/
+ function parse(value){
+   try{value=decodeURIComponent(value.trim())}catch(_){}
+   return value.slice(value.lastIndexOf('#')+1).match(pattern)
+ }
  if(self!==top)return
- const raw=location.hash.slice(1)
- if(!/^[a-zA-Z0-9_-]{43}$/.test(raw))return
- h.textContent='正在開啟私人網站';p.textContent='正在本機解密，首次載入需稍候。'
- try{
-  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt'])
-  async function read(path){
-    const response=await fetch(path,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer'})
-    if(!response.ok)throw Error('load')
-    const data=new Uint8Array(await response.arrayBuffer())
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),additionalData:new TextEncoder().encode(path)},key,data.slice(12))
-    return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
-  }
-  const [page,feed]=await Promise.all(['app.bin','data.bin'].map(read))
-  const html=page.replace('/*PUBLIC_FEED*/',()=>feed)
-  const win=document.createElement('iframe')
-  win.title='個人研究工作區'
-  win.referrerPolicy='no-referrer'
-  win.setAttribute('allow','translator; clipboard-write')
-  win.src=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
-  document.body.replaceChildren(win)
-  document.title='潮汐研究室'
- }catch(e){h.textContent='無法開啟連結';p.textContent='請確認已複製完整網址，使用新版 Chrome 或 Edge 再試一次。'}
+ const match=parse(location.hash),raw=match&&match[1]
+ function loadCode(){
+   const m=parse(el('code').value)
+   if(!m){p.textContent='連結不完整，請重新複製整段網址。';return}
+   location.replace(location.pathname+location.search+'#'+m[1]+(m[2]?'/'+m[2]:''))
+   location.reload()
+ }
+ el('enter').onclick=loadCode
+ el('code').onkeydown=e=>{if(e.key==='Enter')loadCode()}
+ el('again').onclick=()=>location.reload()
+ window.addEventListener('hashchange',()=>{if(!raw||raw!==(parse(location.hash)||[])[1])location.reload()})
+ if(!raw)return
+ const share=location.origin+location.pathname+'?openExternalBrowser=1#'+raw
+ async function copy(done){
+   try{await navigator.clipboard.writeText(share);done();return}catch(_){}
+   const area=document.createElement('input')
+   area.value=share;area.readOnly=true;area.setAttribute('aria-label','分享連結')
+   area.style.cssText='position:fixed;left:4%;width:92%;top:10px;z-index:2147483647;font:16px system-ui;background:white;color:#152c50;border:2px solid #2761c4;padding:14px;border-radius:10px'
+   document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,share.length)
+   let copied=false
+   try{copied=document.execCommand('copy')}catch(_){}
+   if(copied){area.remove();done()}else area.onblur=()=>area.remove()
+ }
+ el('manual').hidden=true
+ el('copyURL').hidden=false;el('copyURL').onclick=()=>copy(()=>el('copyURL').textContent='已複製，可貼到 Chrome')
+ let finished=false,deadline
+ const messages={
+  network:'下載中斷。請確認網路連線，再按「重新載入」。',
+  auth:'請確認通行碼無誤，或向分享者重新取得完整連結。',
+  support:'此瀏覽器無法讀取加密檔案。請複製完整連結，改用新版 Chrome、Edge 或 Safari。',
+  startup:'頁面未能完成啟動。請重新載入，或複製完整連結到 Chrome 或 Safari 開啟。'
+ }
+ function fail(type){
+   if(finished)return
+   finished=true;clearTimeout(deadline)
+   h.textContent='無法開啟連結';p.textContent=messages[type]||messages.startup
+   el('again').hidden=false;bar.hidden=true
+   if(type==='auth'){el('manual').hidden=false;el('copyURL').hidden=true}
+ }
+ function arm(kind,ms){clearTimeout(deadline);deadline=setTimeout(()=>fail(kind),ms)}
+ function ready(){
+   if(finished||!el('main')||!el('main').querySelector('h1'))return
+   finished=true;clearTimeout(deadline)
+   el('access').remove()
+ }
+ window.addEventListener('tide-ready',ready,{once:true})
+ window.addEventListener('tide-failed',()=>fail('startup'),{once:true})
+ window.addEventListener('error',()=>fail('startup'),{once:true})
+ h.textContent='正在開啟研究室';p.textContent='正在驗證連結…'
+ arm('network',45000)
+ async function start(){
+   if(!window.crypto||!crypto.subtle||!window.DecompressionStream||!window.TextEncoder)return fail('support')
+   const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt'])
+   async function read(path,progress){
+     if(!assets[path])throw Error('network')
+     const abort=new AbortController()
+     let timer
+     function reset(){clearTimeout(timer);timer=setTimeout(()=>abort.abort(),35000)}
+     reset()
+     let bytes
+     try{
+       const response=await fetch(path+'?v='+assets[path][0],{credentials:'omit',referrerPolicy:'no-referrer',signal:abort.signal,cache:'no-cache'})
+       if(!response.ok)throw Error('network')
+       if(progress&&response.body){
+         const reader=response.body.getReader(),total=Number(response.headers.get('content-length'))||assets[path][1]
+         let count=0,chunks=[]
+         for(;;){
+           const part=await reader.read()
+           if(part.done)break
+           count+=part.value.length;chunks.push(part.value);progress(count,total);reset()
+         }
+         bytes=new Uint8Array(count)
+         let offset=0
+         for(const part of chunks){bytes.set(part,offset);offset+=part.length}
+         chunks=null
+       }else bytes=new Uint8Array(await response.arrayBuffer())
+     }catch(_){throw Error('network')}finally{clearTimeout(timer)}
+     let plain
+     try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(path)},key,bytes.subarray(12))}catch(_){throw Error('auth')}
+     const stream=new Response(plain).body.pipeThrough(new DecompressionStream('gzip'))
+     return path==='site.bin'||path==='data.bin'?new Response(stream).text():new Response(stream).json()
+   }
+   const html=await read('site.bin')
+   if(finished)return
+   h.textContent='正在下載行情';bar.hidden=false
+   function progress(n,m){
+     if(finished)return
+     arm('network',45000)
+     bar.value=Math.min(100,n*100/m)
+     p.textContent='已下載 '+(n/1e6).toFixed(1)+' / '+(m/1e6).toFixed(1)+' MB'
+     if(n>=m){h.textContent='正在整理市場資料';p.textContent='行情已下載完成，正在計算策略。'}
+   }
+   const [feed,data]=await Promise.all([read('data.bin'),read('market.bin',progress)])
+   if(finished)return
+   arm('startup',20000)
+   // Use the existing document. Embedded Android browsers may ignore blob frame navigation.
+   const page=new DOMParser().parseFromString(html,'text/html')
+   const scripts=Array.from(page.querySelectorAll('body script:not([type])'))
+   scripts.forEach(s=>s.remove())
+   page.getElementById('feed').textContent=feed
+   window.TideShare={
+     data,copy,
+     path:()=>{const m=parse(location.hash);return m&&m[1]===raw?m[2]||'studio':'studio'},
+     go:path=>{location.hash=raw+'/'+path},
+     series:group=>/^\d\d$/.test(group)&&assets['series/'+group+'.bin']?read('series/'+group+'.bin'):Promise.resolve({})
+   }
+   for(const tag of page.head.querySelectorAll('style,meta[name="author"],link[rel="license"]'))document.head.appendChild(tag)
+   document.body.append(...Array.from(page.body.children))
+   for(const node of scripts){
+     const script=document.createElement('script')
+     script.textContent=node.textContent
+     document.body.appendChild(script)
+     if(finished)break
+   }
+ }
+ start().catch(e=>fail(e.message))
 })()
 </script></body></html>
